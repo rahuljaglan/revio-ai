@@ -29,6 +29,26 @@ function response(text: string, cards: AgentCard[] = []): AgentResponse {
   return { id: randomUUID(), text, cards };
 }
 
+function money(n: number) { return inr(n); }
+
+function localIntent(message: string, history: AgentTurn[]) {
+  const q = message.toLowerCase();
+  const prior = history.filter((turn) => turn.role === "user").slice(-3).map((turn) => turn.content.toLowerCase()).join(" ");
+  const followUp = /(what about|how about|instead|and if|then|that price|same for|try|or ₹?\s*\d)/i.test(q);
+  if (/(afford|buy|purchase|spend|iphone|laptop|phone|car|tv|watch|worth it)/i.test(q) || (followUp && /(afford|buy|purchase|iphone|laptop|phone|car)/i.test(prior))) return "affordability";
+  if (/(pay|prepare|schedule|make).{0,35}rent|rent.{0,35}(payment|pay)/i.test(q)) return "rent";
+  if (/(reward|points|redeem|earn rate|cashback|cash back)/i.test(q)) return "rewards";
+  if (/(save more|saving|savings|goal|emergency fund|goa trip)/i.test(q)) return "savings";
+  if (/(neighbour|neighborhood|nearby|restaurant|cafe|salon|gym|merchant|local place)/i.test(q)) return "neighborhood";
+  if (/(marketplace|shop|product|redeem.*(product|voucher))/i.test(q)) return "marketplace";
+  if (/(travel|hotel|flight|trip|holiday)/i.test(q)) return "travel";
+  if (/(invest|sip|mutual fund|stock|etf|loan|credit|insurance)/i.test(q)) return "financial_services";
+  if (/(budget|cash flow|cashflow|monthly|this month|manage.*financ|bill|expense|spending|income|balance)/i.test(q)) return "cash";
+  if (/\b(hi|hello|hey|yo|good morning|good evening)\b/i.test(q)) return "greeting";
+  if (/(what can you do|help|how does revio work|about revio)/i.test(q)) return "help";
+  return "general";
+}
+
 export async function POST(request: NextRequest) {
   let body: unknown;
   try { body = await request.json(); }
@@ -36,9 +56,7 @@ export async function POST(request: NextRequest) {
 
   const payload = body as { message?: unknown; history?: unknown } | null;
   const message = payload?.message;
-  if (typeof message !== "string" || !message.trim()) {
-    return NextResponse.json({ error: "message must be a non-empty string." }, { status: 400 });
-  }
+  if (typeof message !== "string" || !message.trim()) return NextResponse.json({ error: "message must be a non-empty string." }, { status: 400 });
   if (message.length > 2000) return NextResponse.json({ error: "Message is too long (maximum 2,000 characters)." }, { status: 400 });
 
   const history: AgentTurn[] = Array.isArray(payload?.history)
@@ -47,90 +65,93 @@ export async function POST(request: NextRequest) {
         const turn = item as { role?: unknown; content?: unknown };
         if ((turn.role !== "user" && turn.role !== "assistant") || typeof turn.content !== "string") return [];
         return [{ role: turn.role, content: turn.content.slice(0, 2000) }];
-      })
-    : [];
+      }) : [];
 
-  const understanding = await understandMessage(message);
-  const intent = understanding?.intent;
+  const usePaidAI = process.env.REVIO_USE_PAID_AI === "true";
+  const understanding = usePaidAI ? await understandMessage(message) : null;
   const amount = understanding?.amount ?? parseAmount(message);
+  let intent = understanding?.intent;
+  if (!intent || intent === "general") intent = localIntent(message, history) as typeof intent;
+  else if (intent === "cash_snapshot") intent = "cash_snapshot";
+  else if (intent === "prepare_rent_payment") intent = "prepare_rent_payment";
   const q = message.toLowerCase();
-  let result: AgentResponse;
-  const facts: Record<string, unknown> = {
-    profile: {
-      label: demoProfile.label,
-      monthlyIncome: demoProfile.monthlyIncome,
-      availableBalance: demoProfile.availableBalance,
-      bills: demoProfile.bills,
-      transactions: demoProfile.transactions,
-      goals: demoProfile.goals,
-    },
-    ecosystem: ["household payments", "rewards", "neighbourhood", "marketplace", "wallet", "travel", "financial services"],
-    demoLimitations: "Synthetic data only; no live bank, payment, merchant, booking or investment integrations.",
-  };
+  const effectiveIntent = intent === "affordability" ? "affordability"
+    : intent === "prepare_rent_payment" ? "rent"
+    : intent === "cash_snapshot" ? "cash"
+    : intent === "rewards" ? "rewards"
+    : localIntent(message, history);
 
-  if (intent === "affordability" || (!intent && /(afford|buy|purchase|spend|iphone|laptop)/i.test(q))) {
+  const bills = billsTotal(demoProfile);
+  const safe = safeToSpend(demoProfile);
+  const spend = monthlySpending(demoProfile);
+  const ecosystem = "REVIO brings household payments, rewards, neighbourhood discovery, marketplace, wallet, travel planning and financial wellbeing into one connected experience.";
+  let result: AgentResponse;
+
+  if (effectiveIntent === "affordability") {
     if (!amount) {
-      result = response("I can assess that purchase. What is its price?");
+      result = response("Absolutely. Tell me the purchase price (for example, ₹45,000), and I’ll compare it with the demo profile’s available balance, upcoming bills and safety buffer.");
     } else {
-      const calculation = affordability(demoProfile, amount);
-      const cards: AgentCard[] = [{
-        type: "affordability", verdict: calculation.verdict, price: amount, safeToSpend: calculation.safeToSpend,
-        rows: [
-          { label: "Available balance", value: demoProfile.availableBalance },
-          { label: "Upcoming listed bills", value: -billsTotal(demoProfile) },
-          { label: "Safety buffer", value: -BUFFER },
-          { label: "Purchase price", value: -amount },
-          { label: "Remaining after purchase", value: calculation.after },
-        ],
-      }];
-      result = response("Affordability calculation based on the synthetic demo profile.", cards);
-      facts.affordability = { verdict: calculation.verdict, purchasePrice: amount, safeToSpend: calculation.safeToSpend, remainingAfterPurchase: calculation.after };
-    }
-  } else if (intent === "prepare_rent_payment" || (!intent && /(pay|prepare|schedule|make).{0,30}rent|rent.{0,30}(payment|pay)/i.test(q))) {
-    const rentBill = demoProfile.bills.find((bill) => /rent/i.test(bill.name));
-    const paymentAmount = amount ?? rentBill?.amount ?? 0;
-    if (!paymentAmount) {
-      result = response("I couldn't determine the rent amount. Tell me the amount you'd like to prepare.");
-    } else {
-      const action: PaymentAction = {
-        id: randomUUID(), kind: "rent_payment", amount: paymentAmount,
-        recipient: "Demo Landlord (synthetic)", method: "Demo bank transfer",
-        status: "pending_approval", isDemo: true,
-      };
-      saveDemoAction(action);
-      result = response("A simulated rent payment is ready for your review. Nothing has been paid.", [{ type: "action", action }]);
-      facts.preparedAction = { type: "simulated rent payment", amount: paymentAmount, requiresExplicitApproval: true };
-    }
-  } else if (intent === "cash_snapshot" || (!intent && /(december|monthly plan|manage my finances|this month|cash flow|budget|bills)/i.test(q))) {
-    const safe = safeToSpend(demoProfile);
-    const cards: AgentCard[] = [{
-      type: "breakdown", title: "Monthly cash snapshot (DEMO)",
-      rows: [
-        { label: "Monthly income", value: demoProfile.monthlyIncome },
+      const calc = affordability(demoProfile, amount);
+      const verdictText = calc.verdict === "yes" ? "This fits within the demo’s estimated discretionary amount." : calc.verdict === "caution" ? "This is technically within the estimated amount, but it would use a large share of the available buffer." : "I’d hold off for now: this purchase exceeds the estimated amount left after listed bills and the safety buffer.";
+      const cards: AgentCard[] = [{ type: "affordability", verdict: calc.verdict, price: amount, safeToSpend: calc.safeToSpend, rows: [
         { label: "Available balance", value: demoProfile.availableBalance },
-        { label: "Listed upcoming bills", value: -billsTotal(demoProfile) },
-        { label: "Recorded recent spending", value: -monthlySpending(demoProfile) },
+        { label: "Upcoming listed bills", value: -bills },
         { label: "Safety buffer", value: -BUFFER },
-      ],
-      note: `Estimated safe to spend after listed bills and buffer: ${inr(safe)}. This is a simple demo estimate, not a full forecast.`,
-    }];
-    result = response("Cash-flow snapshot calculated from the demo profile.", cards);
-    facts.cashSnapshot = { upcomingBills: billsTotal(demoProfile), recentRecordedSpending: monthlySpending(demoProfile), safetyBuffer: BUFFER, estimatedSafeToSpend: safe };
-  } else if (intent === "rewards" || (!intent && /(reward|points)/i.test(q))) {
+        { label: "Purchase price", value: -amount },
+        { label: "Remaining after purchase", value: calc.after },
+      ] }];
+      result = response(`For the synthetic Aarav demo profile, ${verdictText}\n\nThe calculation starts with ${money(demoProfile.availableBalance)} currently available, reserves ${money(bills)} for listed bills and keeps ${money(BUFFER)} untouched. That leaves ${money(safe)} as the estimated discretionary amount. Monthly income (${money(demoProfile.monthlyIncome)}) is not treated as cash already available. This is a simplified demo estimate, not a complete financial recommendation.`, cards);
+    }
+  } else if (effectiveIntent === "rent") {
+    const rent = demoProfile.bills.find((bill) => /rent/i.test(bill.name));
+    const paymentAmount = amount ?? rent?.amount ?? 0;
+    if (!paymentAmount) result = response("What rent amount should I prepare?");
+    else {
+      const action: PaymentAction = { id: randomUUID(), kind: "rent_payment", amount: paymentAmount, recipient: "Demo Landlord (synthetic)", method: "Demo bank transfer", status: "pending_approval", isDemo: true };
+      saveDemoAction(action);
+      result = response(`I’ve prepared a simulated rent payment for ${money(paymentAmount)} to the demo landlord. Review the details before approving. No money moves in this prototype; there is no connected bank or UPI rail.`, [{ type: "action", action }]);
+    }
+  } else if (effectiveIntent === "cash") {
+    const discretionary = Math.max(0, safe);
+    const cards: AgentCard[] = [{ type: "breakdown", title: "Monthly cash snapshot · synthetic demo", rows: [
+      { label: "Monthly income", value: demoProfile.monthlyIncome }, { label: "Available balance", value: demoProfile.availableBalance },
+      { label: "Upcoming listed bills", value: -bills }, { label: "Recorded recent spending", value: -spend }, { label: "Safety buffer", value: -BUFFER },
+    ], note: `Estimated safe-to-spend from current balance: ${money(safe)}. Recent spending is shown separately and is not deducted twice.` }];
+    result = response(`Here’s the quick read on the synthetic profile. Income is ${money(demoProfile.monthlyIncome)} per month and the current available balance is ${money(demoProfile.availableBalance)}. Listed bills total ${money(bills)}; after reserving those and a ${money(BUFFER)} safety buffer, estimated discretionary cash is ${money(discretionary)}. Recorded recent transactions total ${money(spend)}.\n\nA sensible next step is to protect the bill and emergency-buffer amounts first, then allocate what remains across goals and flexible spending. The snapshot is illustrative, not a bank-connected forecast.`, cards);
+  } else if (effectiveIntent === "rewards") {
     const rows = spendingByCategory(demoProfile);
-    result = response("Here's the available spending-category data and some reward considerations.", [
-      { type: "breakdown", title: "Recorded spend by category (DEMO)", rows },
-      { type: "tips", title: "Reward considerations", items: [
-        { title: "Compare eligible payment offers", detail: "Check actual fees and terms before choosing a payment method.", impact: 0 },
-        { title: "Pay card balances on time", detail: "Interest and late fees can outweigh rewards.", impact: 0 },
+    result = response("I’d optimise rewards around spending you already plan to do—not by increasing spend to chase points. Start by checking which household bills and merchant categories are eligible, comparing fees against the value of points, and paying any credit-card balance in full. The category chart below is synthetic demo activity; no live reward rates or partner offers are connected.", [
+      { type: "breakdown", title: "Recorded spend by category · demo", rows },
+      { type: "tips", title: "Reward optimisation checklist", items: [
+        { title: "Prioritise planned spending", detail: "Route eligible existing spend through a qualifying partner only when the fee is lower than the reward value.", impact: 0 },
+        { title: "Compare net value", detail: "Subtract convenience fees, taxes and redemption restrictions before valuing points.", impact: 0 },
+        { title: "Avoid interest", detail: "Pay card balances on time; interest and late fees can erase reward value.", impact: 0 },
       ] },
     ]);
-    facts.spendingByCategory = rows;
+  } else if (effectiveIntent === "savings") {
+    const goals = demoProfile.goals.map((g) => ({ ...g, remaining: Math.max(0, g.target - g.saved), progress: Math.round(g.saved / g.target * 100) }));
+    result = response(`Your demo profile has ${goals.length} savings goals. The emergency fund is ${money(goals[0].saved)} of ${money(goals[0].target)} (${goals[0].progress}%), with ${money(goals[0].remaining)} remaining. The Goa trip is ${money(goals[1].saved)} of ${money(goals[1].target)} (${goals[1].progress}%), with ${money(goals[1].remaining)} remaining.\n\nI’d prioritise completing the emergency fund before accelerating discretionary travel savings. A practical next step is to choose a monthly contribution that still leaves upcoming bills and the ${money(BUFFER)} buffer protected. These goals are synthetic demo data.`);
+  } else if (effectiveIntent === "neighborhood") {
+    result = response("REVIO Neighborhood is designed to connect members with nearby cafés, restaurants, fitness studios, salons and experiences, with partner-funded rewards on eligible visits. In this pitch prototype, the experience is illustrative: merchant cards and offers are sample content, not live inventory or confirmed discounts. The intended flow is discover → view offer and terms → visit or transact with a partner → receive verified rewards.");
+  } else if (effectiveIntent === "marketplace") {
+    result = response("The REVIO Marketplace concept lets members redeem points against partner products and offers. A production flow would show the points price, cash component (if any), stock, delivery terms and partner identity before checkout. This demo catalogue is illustrative; no orders, inventory or redemptions are live.");
+  } else if (effectiveIntent === "travel") {
+    result = response("REVIO Travel is planned as a rewards-enabled discovery and booking layer for flights and hotels. I can help structure a trip budget, compare priorities and estimate how rewards could offset a trip, but this prototype has no live fares, hotel inventory or booking connection. Tell me the destination and budget to build a sample plan.");
+  } else if (effectiveIntent === "financial_services") {
+    result = response("REVIO’s longer-term financial-services layer is intended to make relevant services easier to understand and access—such as SIPs, ETFs, credit and insurance through appropriately authorised partners. Nothing is being invested, lent or purchased in this demo. I can explain concepts, compare trade-offs and help prepare questions, but I won’t present simulated returns as forecasts.");
+  } else if (effectiveIntent === "greeting") {
+    result = response("Hey! I’m REVIO’s financial and lifestyle assistant. I can analyse the synthetic demo finances, explain affordability, map savings goals, optimise reward decisions and walk through the wider REVIO ecosystem. What should we tackle first?");
+  } else if (effectiveIntent === "help") {
+    result = response(`I can help across the REVIO ecosystem:\n\n• Money: cash-flow snapshots, bills, affordability and savings goals.\n• Rewards: points strategy and fee-versus-benefit checks.\n• Payments: prepare a simulated rent payment for your approval.\n• Lifestyle: explain Neighborhood, Marketplace and Travel journeys.\n• Future financial services: explain investing and credit concepts without executing them.\n\n${ecosystem}\n\nThis investor demo uses synthetic data and simulated actions; it is not connected to live financial providers.`);
   } else {
-    result = response("I'm REVIO, your financial and lifestyle assistant. I can help with payments, budgeting, rewards, neighbourhood discovery, marketplace and travel planning. What would you like to work on?");
+    result = response(`I can work through that with you. To give a grounded answer, I’ll use only the synthetic demo profile and clearly separate estimates from live data.\n\n${ecosystem}\n\nTry asking me to assess a purchase, review this month’s cash flow, plan savings, optimise rewards or prepare a simulated rent payment. What outcome are you aiming for?`);
   }
 
-  const reply = await generateAgentReply({ message, history, facts });
-  result.text = reply ?? "I've calculated this using the synthetic demo profile, but my AI response service is temporarily unavailable. Please try again after the service is restored.";
+  if (usePaidAI) {
+    const facts = { syntheticProfile: { monthlyIncome: demoProfile.monthlyIncome, availableBalance: demoProfile.availableBalance, billsTotal: bills, recentSpending: spend, safeToSpend: safe }, verifiedIntent: effectiveIntent, demoOnly: true };
+    const reply = await generateAgentReply({ message, history, facts });
+    if (reply?.trim()) result.text = reply.trim();
+  }
+
   return NextResponse.json(result);
 }
