@@ -33,7 +33,7 @@ export function Chat({ profile }: { profile: FinancialProfile }) {
   async function send(rawText: string) {
     const text = rawText.trim();
     if (!text || busy) return;
-    const history = msgs.flatMap((item) => {
+    const history: { role: "user" | "assistant"; content: string }[] = msgs.flatMap((item) => {
       if (item.role === "user") return [{ role: "user" as const, content: item.text }];
       if (item.role === "agent") return [{ role: "assistant" as const, content: item.res.text }];
       return [];
