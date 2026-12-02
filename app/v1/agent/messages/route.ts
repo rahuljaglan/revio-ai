@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
     result = response("I'm REVIO, your financial and lifestyle assistant. I can help with payments, budgeting, rewards, neighbourhood discovery, marketplace and travel planning. What would you like to work on?");
   }
 
-  const reply = await generateAgentReply({ message, history, facts, fallback: result.text });
-  result.text = reply;
+  const reply = await generateAgentReply({ message, history, facts });
+  result.text = reply ?? "I've calculated this using the synthetic demo profile, but my AI response service is temporarily unavailable. Please try again after the service is restored.";
   return NextResponse.json(result);
 }
