@@ -1,5 +1,6 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { Dashboard } from "@/components/demo/Dashboard";
 export default function Demo() {
-  return <main><header className="border-b border-line"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4"><Link href="/" className="font-serif text-xl">REVIO</Link><span className="text-sm text-mute">Interactive demo</span></div></header><Dashboard /></main>;
+  return <main><header className="sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur"><div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-3"><Link href="/" className="font-serif text-xl tracking-tight">REVIO<span className="text-sage-600">.</span></Link><div className="flex items-center gap-3"><span className="hidden text-xs text-mute sm:inline">Full ecosystem · Interactive investor demo</span><Link href="/" className="flex items-center gap-1 rounded-lg border border-line px-3 py-2 text-xs"><ArrowLeft size={14}/> Website</Link></div></div></header><Dashboard /></main>;
 }
