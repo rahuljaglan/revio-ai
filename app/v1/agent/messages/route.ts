@@ -12,6 +12,7 @@ import {
 } from "@/lib/finance/calc";
 import type { AgentCard, AgentResponse, PaymentAction } from "@/lib/types";
 import { saveDemoAction } from "@/lib/server/demoActions";
+import { understandMessage } from "@/lib/server/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -57,9 +58,11 @@ export async function POST(request: NextRequest) {
   }
 
   const q = message.toLowerCase();
-  const amount = parseAmount(message);
+  const understanding = await understandMessage(message);
+  const intent = understanding?.intent;
+  const amount = understanding?.amount ?? parseAmount(message);
 
-  if (/(afford|buy|purchase|spend|iphone|laptop)/i.test(q)) {
+  if (intent === "affordability" || (!intent && /(afford|buy|purchase|spend|iphone|laptop)/i.test(q))) {
     if (!amount) {
       return NextResponse.json(response(
         "I can check that. What is the purchase price? For this demo, all financial figures are synthetic.",
@@ -87,7 +90,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(response(text, cards));
   }
 
-  if (/(pay|prepare|schedule|make).{0,30}rent|rent.{0,30}(payment|pay)/i.test(q)) {
+  if (intent === "prepare_rent_payment" || (!intent && /(pay|prepare|schedule|make).{0,30}rent|rent.{0,30}(payment|pay)/i.test(q))) {
     const rentBill = demoProfile.bills.find((bill) => /rent/i.test(bill.name));
     const paymentAmount = amount ?? rentBill?.amount ?? 0;
     if (!paymentAmount) {
@@ -109,7 +112,7 @@ export async function POST(request: NextRequest) {
     ));
   }
 
-  if (/(december|monthly plan|manage my finances|this month|cash flow)/i.test(q)) {
+  if (intent === "cash_snapshot" || (!intent && /(december|monthly plan|manage my finances|this month|cash flow)/i.test(q))) {
     return NextResponse.json(response("Here is a cash-flow snapshot based on the synthetic demo profile.", [{
       type: "breakdown",
       title: "Monthly cash snapshot (DEMO)",
@@ -124,7 +127,7 @@ export async function POST(request: NextRequest) {
     }]));
   }
 
-  if (/reward/i.test(q)) {
+  if (intent === "rewards" || (!intent && /reward/i.test(q))) {
     return NextResponse.json(response("Here is the recorded spending breakdown. Reward eligibility is not connected to live cards or merchants in this demo.", [
       { type: "breakdown", title: "Recorded spend by category (DEMO)", rows: spendingByCategory(demoProfile) },
       { type: "tips", title: "Reward considerations", items: [
