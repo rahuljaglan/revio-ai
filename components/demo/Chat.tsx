@@ -33,16 +33,17 @@ export function Chat({ profile }: { profile: FinancialProfile }) {
   async function send(rawText: string) {
     const text = rawText.trim();
     if (!text || busy) return;
-    const history: { role: "user" | "assistant"; content: string }[] = msgs.flatMap((item) => {
-      if (item.role === "user") return [{ role: "user" as const, content: item.text }];
-      if (item.role === "agent") return [{ role: "assistant" as const, content: item.res.text }];
-      return [];
-    }).slice(-10);
+    const history: { role: "user" | "assistant"; content: string }[] = [];
+    for (const item of msgs) {
+      if (item.role === "user") history.push({ role: "user", content: item.text });
+      else if (item.role === "agent") history.push({ role: "assistant", content: item.res.text });
+    }
+    const recentHistory = history.slice(-10);
     setMsgs((current) => [...current, { role: "user", text }]);
     setInput("");
     setBusy(true);
     try {
-      const result = await api.sendMessage(text, profile, history);
+      const result = await api.sendMessage(text, profile, recentHistory);
       const normalized = normalizeResponse(result.data);
       if (normalized) setMsgs((current) => [...current, { role: "agent", res: normalized }]);
       else setMsgs((current) => [...current, { role: "error", text: result.error ?? "REVIO returned an unexpected response. Please try again." }]);
