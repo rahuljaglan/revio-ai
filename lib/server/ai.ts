@@ -115,8 +115,7 @@ export async function generateAgentReply(args: {
   message: string;
   history: AgentTurn[];
   facts: unknown;
-  fallback: string;
-}): Promise<string> {
+}): Promise<string | null> {
   const history = args.history.slice(-10).map((turn) => ({
     role: turn.role,
     content: turn.content.slice(0, 2000),
@@ -141,5 +140,5 @@ export async function generateAgentReply(args: {
     reasoning: { effort: "low" },
     max_output_tokens: 1400,
   });
-  return output?.trim() || args.fallback;
+  return output?.trim() || null;
 }
