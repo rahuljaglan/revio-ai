@@ -54,9 +54,13 @@ export function Chat({ profile }: { profile: FinancialProfile }) {
 
   return (
     <div className="flex h-[70vh] flex-col rounded-xl border border-line bg-white">
+      <div className="flex items-center justify-between border-b border-line px-4 py-2">
+        <span className="text-xs font-medium tracking-wide text-ink">REVIO FINANCIAL ASSISTANT</span>
+        <span className="rounded-full bg-sage-50 px-2.5 py-1 text-[11px] font-medium text-sage-700">Zero-cost demo mode</span>
+      </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
         {msgs.length === 0 && <div>
-          <p className="mb-3 text-sm text-mute">Ask REVIO about your demo profile, goals, bills or the ecosystem. Try one:</p>
+          <p className="mb-3 text-sm text-mute">Ask REVIO about your demo finances, goals, bills or the wider ecosystem. Responses use synthetic data and explainable demo logic. Try one:</p>
           <div className="flex flex-wrap gap-2">{PROMPTS.map((prompt) => <button key={prompt} onClick={() => send(prompt)} disabled={busy} className="rounded-lg border border-line px-3 py-2 text-left text-sm hover:bg-sage-50 disabled:opacity-50">{prompt}</button>)}</div>
         </div>}
         {msgs.map((message, index) => message.role === "user"
