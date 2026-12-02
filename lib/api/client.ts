@@ -34,9 +34,9 @@ export const api = {
     if (USE_LOCAL_MOCKS) { await wait(400); return { data: demoProfile }; }
     return call("/v1/profile");
   },
-  async sendMessage(message: string, profile: FinancialProfile): Promise<ApiResult<AgentResponse>> {
+  async sendMessage(message: string, profile: FinancialProfile, history: { role: "user" | "assistant"; content: string }[] = []): Promise<ApiResult<AgentResponse>> {
     if (USE_LOCAL_MOCKS) { await wait(1100); return { data: mockAgent(message, profile) }; }
-    return call("/v1/agent/messages", { method: "POST", body: JSON.stringify({ message }) });
+    return call("/v1/agent/messages", { method: "POST", body: JSON.stringify({ message, history }) });
   },
   async approveAction(a: PaymentAction): Promise<ApiResult<PaymentAction>> {
     if (USE_LOCAL_MOCKS) { await wait(1800); return { data: { ...a, status: "completed_demo" } }; }
