@@ -29,7 +29,10 @@ function extractOutputText(payload: unknown): string | null {
 
 async function callModel(body: Record<string, unknown>, timeoutMs = 18000): Promise<string | null> {
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return null;
+  if (!apiKey) {
+    console.error("[REVIO_AI] OPENAI_API_KEY is missing in this deployment.");
+    return null;
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -39,9 +42,34 @@ async function callModel(body: Record<string, unknown>, timeoutMs = 18000): Prom
       body: JSON.stringify({ model: process.env.OPENAI_MODEL || "gpt-6.2-astra", store: false, ...body }),
       signal: controller.signal,
     });
-    if (!response.ok) return null;
-    return extractOutputText(await response.json());
-  } catch {
+    if (!response.ok) {
+      const rawError = await response.text();
+      let detail = "No error details returned.";
+      try {
+        const parsed = JSON.parse(rawError) as { error?: { code?: string; type?: string; message?: string } };
+        detail = [parsed.error?.code, parsed.error?.type, parsed.error?.message].filter(Boolean).join(": ") || detail;
+      } catch {
+        detail = rawError.slice(0, 500) || detail;
+      }
+      console.error("[REVIO_AI] OpenAI Responses API request failed.", { status: response.status, detail });
+      return null;
+    }
+    const payload: unknown = await response.json();
+    const output = extractOutputText(payload);
+    if (!output) {
+      const data = payload as { status?: string; incomplete_details?: unknown; output?: Array<{ type?: string; status?: string; content?: Array<{ type?: string }> }> };
+      console.error("[REVIO_AI] OpenAI returned no text output.", {
+        status: data.status,
+        incompleteDetails: data.incomplete_details,
+        outputTypes: data.output?.map((item) => ({ type: item.type, status: item.status, contentTypes: item.content?.map((part) => part.type) })),
+      });
+    }
+    return output;
+  } catch (error) {
+    console.error("[REVIO_AI] OpenAI request threw an exception.", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      message: error instanceof Error ? error.message : String(error),
+    });
     return null;
   } finally {
     clearTimeout(timeout);
@@ -60,7 +88,8 @@ export async function understandMessage(message: string): Promise<MessageUnderst
     ].join(" "),
     input: message,
     text: { format: { type: "json_schema", name: "revio_message_understanding", strict: true, schema } },
-    max_output_tokens: 120,
+    reasoning: { effort: "low" },
+    max_output_tokens: 400,
   }, 12000);
   if (!output) return null;
   try {
@@ -109,7 +138,8 @@ export async function generateAgentReply(args: {
       ...history,
       { role: "user", content: args.message },
     ],
-    max_output_tokens: 500,
+    reasoning: { effort: "low" },
+    max_output_tokens: 1400,
   });
   return output?.trim() || args.fallback;
 }
