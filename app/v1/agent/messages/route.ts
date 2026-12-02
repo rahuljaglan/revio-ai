@@ -16,15 +16,24 @@ import { saveDemoAction } from "@/lib/server/demoActions";
 export const dynamic = "force-dynamic";
 
 function parseAmount(message: string): number | null {
-  const normalized = message.toLowerCase().replace(/,/g, "");
-  const match = normalized.match(/(?:₹|rs\.?\s*|inr\s*)?(\d+(?:\.\d+)?)\s*(lakh|lac| lakhs|l|k)?/i);
-  if (!match) return null;
-  const value = Number(match[1]);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  const unit = (match[2] ?? "").trim().toLowerCase();
-  const multiplier = unit === "k" ? 1000 : ["lakh", "lac", "lakhs", "l"].includes(unit) ? 100000 : 1;
-  const amount = Math.round(value * multiplier);
-  return amount > 0 && amount <= 100000000 ? amount : null;
+  const normalized = message.toLowerCase();
+  const patterns = [
+    /(?:₹|rs\.?\s*|inr\s*)\s*(\d[\d,]*(?:\.\d+)?)\s*(lakh|lakhs|lac|l|k)?/i,
+    /(?:for|costs?|priced?\s+at|price\s+of|worth)\s+(?:₹|rs\.?\s*|inr\s*)?(\d[\d,]*(?:\.\d+)?)\s*(lakh|lakhs|lac|l|k)?/i,
+    /(\d+(?:\.\d+)?)\s*(lakh|lakhs|lac|k)\b/i,
+    /(?:afford|buy|purchase|spend)\D{0,20}(\d[\d,]*(?:\.\d+)?)(?!\w)/i,
+  ];
+  for (const pattern of patterns) {
+    const match = normalized.match(pattern);
+    if (!match) continue;
+    const value = Number(match[1].replace(/,/g, ""));
+    if (!Number.isFinite(value) || value <= 0) continue;
+    const unit = (match[2] ?? "").trim().toLowerCase();
+    const multiplier = unit === "k" ? 1000 : ["lakh", "lakhs", "lac", "l"].includes(unit) ? 100000 : 1;
+    const amount = Math.round(value * multiplier);
+    if (amount > 0 && amount <= 100000000) return amount;
+  }
+  return null;
 }
 
 function response(text: string, cards: AgentCard[] = []): AgentResponse {
