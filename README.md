@@ -1,6 +1,8 @@
-# REVIO — AI Financial Agent (interactive demo)
+# REVIO — AI-powered financial + lifestyle ecosystem
 
-REVIO is an early product prototype for an AI financial agent. The current web demo uses synthetic financial data and simulated payment actions only. It is not connected to banks, UPI, cards, or real payment providers.
+REVIO brings everyday household payments, rewards, neighbourhood discovery, marketplace experiences, wallet visibility, travel planning and financial wellbeing into one ecosystem. The AI Agent is the intelligence layer across these modules.
+
+The current website is an **investor demonstration prototype**. It uses synthetic profile data and simulated actions. It is not a production financial service.
 
 ## Run locally
 
@@ -12,39 +14,46 @@ npm run dev
 Open:
 
 - Homepage: http://localhost:3000
-- Interactive demo: http://localhost:3000/demo
+- Interactive ecosystem demo: http://localhost:3000/demo
 
 ## Current implementation
 
-- Next.js 14, React 18, TypeScript, and Tailwind CSS.
+- Next.js 14, React 18, TypeScript and Tailwind CSS.
+- Ecosystem demo modules: Home, Payments, Rewards, Neighborhood, Marketplace, AI Agent, Wallet, Travel, Financial Services and Profile.
 - Same-origin demo API:
   - `GET /v1/profile`
   - `POST /v1/agent/messages`
   - `POST /v1/actions/{id}/approve`
-- Optional server-side OpenAI Responses API integration for natural-language intent classification.
-- Deterministic server-side affordability, cash snapshot calculations, and payment approval checks.
-- Explicit review and approval for simulated rent payments.
-- All demo financial data is synthetic and clearly labelled.
+- Server-side OpenAI Responses API integration for intent understanding and natural-language AI replies.
+- Recent conversation turns are passed to the agent for follow-up context while the chat remains open.
+- Trusted server code computes demo affordability, cash-flow and rewards facts; the model explains them but cannot change balances or execute transactions.
+- Rent payment actions are simulated and require explicit user approval in the demo.
 
-When `OPENAI_API_KEY` is configured, the server sends only the user's message to the OpenAI Responses API to classify intent and extract a clearly stated amount. The model does not receive the demo financial profile, calculate balances, access payment tools, or authorize transactions. Financial arithmetic and simulated action creation remain server-side deterministic code. If the key is absent or the model request fails, the existing deterministic intent router is used.
+## AI configuration
 
-## Configuration
+Set these variables in the hosting provider's **server-side environment settings**:
 
-Optional environment variables:
-
-- `OPENAI_API_KEY`: server-side API key; never expose it to the browser or commit it.
+- `OPENAI_API_KEY`: required for live model responses. Never expose it in browser code or commit it.
 - `OPENAI_MODEL`: optional model override; defaults to `gpt-6.2-astra`.
-- `NEXT_PUBLIC_API_BASE_URL`: use a separately hosted API.
-- `NEXT_PUBLIC_USE_LOCAL_MOCKS=true`: use the original client-side mock responses instead of API routes.
 
-Do not put provider secrets in `NEXT_PUBLIC_` variables.
+If the key is absent or a model request fails, the API uses a deterministic fallback response so the demo remains usable. A fallback reply is not evidence that the AI model generated the response.
 
-## Important limitations
+Other optional variables:
 
-- Synthetic demo profile only; no real user or bank data.
-- Demo payment actions use process-local memory and may be lost on server restart.
-- No authentication, user isolation, database persistence, or real payment integration.
-- Financial calculations use a simplified heuristic, not a complete financial forecast.
-- The AI layer is limited to classifying messages and extracting stated amounts; it is not an autonomous financial agent.
+- `NEXT_PUBLIC_API_BASE_URL`: point the frontend at a separately hosted API.
+- `NEXT_PUBLIC_USE_LOCAL_MOCKS=true`: use client-side mock responses instead of the API routes.
 
-See [docs/API_CONTRACT.md](docs/API_CONTRACT.md) and [docs/BACKEND_MILESTONE_1.md](docs/BACKEND_MILESTONE_1.md) for details and production requirements.
+Never prefix provider secrets with `NEXT_PUBLIC_`.
+
+## Demo boundaries and production work still required
+
+- Demo profile and balances are synthetic, not connected to a real bank or user account.
+- Payments, rewards accrual/redemption, merchant listings, marketplace orders, travel searches and financial-service screens are illustrative simulations.
+- No UPI, bank, card, merchant, travel-booking, investment, lending, FX or remittance provider is connected.
+- Demo actions use process-local memory and may be lost on server restart.
+- No production authentication, user isolation, database persistence, consent ledger, audit trail, scheduled jobs or transaction provider integration.
+- Financial calculations use simplified demo assumptions, not a full financial forecast or regulated advice.
+
+Before production, implement authentication and tenant isolation, persistent data/ledger storage, provider integrations, idempotent transaction workflows, user consent and approval records, audit logs, monitoring, rate limits, security review and applicable regulatory/compliance controls.
+
+See [docs/API_CONTRACT.md](docs/API_CONTRACT.md) and [docs/BACKEND_MILESTONE_1.md](docs/BACKEND_MILESTONE_1.md) for the API and backend notes.
