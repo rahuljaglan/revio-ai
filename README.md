@@ -1,6 +1,6 @@
 # REVIO — AI-powered financial + lifestyle ecosystem
 
-REVIO brings everyday household payments, rewards, neighbourhood discovery, marketplace experiences, wallet visibility, travel planning and financial wellbeing into one ecosystem. The AI Agent is the intelligence layer across these modules.
+REVIO brings everyday household payments, rewards, neighbourhood discovery, marketplace experiences, wallet visibility, travel planning and financial wellbeing into one ecosystem. The assistant is the intelligence layer connecting these experiences.
 
 The current website is an **investor demonstration prototype**. It uses synthetic profile data and simulated actions. It is not a production financial service.
 
@@ -11,39 +11,35 @@ npm install
 npm run dev
 ```
 
-Open:
+Open the homepage at http://localhost:3000 and the interactive ecosystem demo at http://localhost:3000/demo.
 
-- Homepage: http://localhost:3000
-- Interactive ecosystem demo: http://localhost:3000/demo
+## Investor demo capabilities
 
-## Current implementation
+- Interactive modules: Home, Payments, Rewards, Neighborhood, Marketplace, AI Agent, Wallet, Travel, Financial Services and Profile.
+- Conversational assistant with intent recognition, INR amount parsing (including lakh and k notation), recent-turn follow-up context and grounded answers across the ecosystem.
+- Server-side financial calculations for affordability, bills, cash-flow snapshots, category spending and savings goals.
+- Explainable purchase decisions showing balance, upcoming bills, protected safety buffer, purchase amount and post-purchase remainder.
+- Simulated rent-payment preparation with explicit approval; no money is transferred.
+- Rewards guidance based on net value, eligibility, fees and responsible repayment.
+- Honest demo boundaries: synthetic profile data and sample marketplace/neighbourhood/travel experiences are labelled as illustrative.
 
-- Next.js 14, React 18, TypeScript and Tailwind CSS.
-- Ecosystem demo modules: Home, Payments, Rewards, Neighborhood, Marketplace, AI Agent, Wallet, Travel, Financial Services and Profile.
-- Same-origin demo API:
-  - `GET /v1/profile`
-  - `POST /v1/agent/messages`
-  - `POST /v1/actions/{id}/approve`
-- Server-side OpenAI Responses API integration for intent understanding and natural-language AI replies.
-- Recent conversation turns are passed to the agent for follow-up context while the chat remains open.
-- Trusted server code computes demo affordability, cash-flow and rewards facts; the model explains them but cannot change balances or execute transactions.
-- Rent payment actions are simulated and require explicit user approval in the demo.
+## Zero-cost assistant mode (default)
 
-## AI configuration
+The investor demo uses a deterministic, server-side conversational engine by default. It makes no paid model/API calls and works without an API key or provider credits. It is designed to demonstrate the product workflow, contextual intent handling, financial reasoning and explainable calculations reliably during a pitch.
 
-Set these variables in the hosting provider's **server-side environment settings**:
+This is not represented as a live generative LLM. The architecture keeps optional model-based natural-language enhancement behind an explicit opt-in:
 
-- `OPENAI_API_KEY`: required for live model responses. Never expose it in browser code or commit it.
-- `OPENAI_MODEL`: optional model override; defaults to `gpt-6.2-astra`.
+- `REVIO_USE_PAID_AI=true`: opt in to model-based intent understanding and response wording.
+- `OPENAI_API_KEY`: server-side provider credential, required only when paid AI is explicitly enabled.
+- `OPENAI_MODEL`: optional model override.
 
-If the key is absent or a model request fails, the API uses a deterministic fallback response so the demo remains usable. A fallback reply is not evidence that the AI model generated the response.
+Keep `REVIO_USE_PAID_AI` unset or false for the zero-cost pitch demo. Never expose provider secrets in browser code or commit them. A configured API key alone does not activate paid calls.
 
-Other optional variables:
+## API
 
-- `NEXT_PUBLIC_API_BASE_URL`: point the frontend at a separately hosted API.
-- `NEXT_PUBLIC_USE_LOCAL_MOCKS=true`: use client-side mock responses instead of the API routes.
-
-Never prefix provider secrets with `NEXT_PUBLIC_`.
+- `GET /v1/profile`
+- `POST /v1/agent/messages`
+- `POST /v1/actions/{id}/approve`
 
 ## Demo boundaries and production work still required
 
@@ -56,4 +52,4 @@ Never prefix provider secrets with `NEXT_PUBLIC_`.
 
 Before production, implement authentication and tenant isolation, persistent data/ledger storage, provider integrations, idempotent transaction workflows, user consent and approval records, audit logs, monitoring, rate limits, security review and applicable regulatory/compliance controls.
 
-See [docs/API_CONTRACT.md](docs/API_CONTRACT.md) and [docs/BACKEND_MILESTONE_1.md](docs/BACKEND_MILESTONE_1.md) for the API and backend notes.
+See [docs/API_CONTRACT.md](docs/API_CONTRACT.md) and [docs/BACKEND_MILESTONE_1.md](docs/BACKEND_MILESTONE_1.md).
