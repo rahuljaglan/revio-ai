@@ -1,6 +1,6 @@
 # REVIO frontend → demo backend API contract
 
-The Next.js application now serves the demo API on the same origin. The frontend uses these routes by default. Set `NEXT_PUBLIC_API_BASE_URL` only when pointing to a separately hosted API, or set `NEXT_PUBLIC_USE_LOCAL_MOCKS=true` to use the original client-side mock responses.
+The Next.js application serves the demo API on the same origin. The frontend uses these routes by default. Set `NEXT_PUBLIC_API_BASE_URL` only when pointing to a separately hosted API, or set `NEXT_PUBLIC_USE_LOCAL_MOCKS=true` to use the original client-side mock responses.
 
 Types: `lib/types.ts`. Client: `lib/api/client.ts`.
 
@@ -16,14 +16,14 @@ Response is marked as synthetic and sent with `Cache-Control: no-store`.
 Request: `{ "message": string }`
 
 Response: `AgentResponse { id, text, cards: AgentCard[] }`. Supported demo intents include:
-- Affordability / purchase checks, using the amount parsed from the message.
+- Affordability / purchase checks, using a stated amount and deterministic server-side calculations.
 - Preparing a simulated rent payment.
 - Monthly cash snapshot.
 - Recorded spending and reward considerations.
 
 Errors use a non-2xx response with `{ "error": string }`. Empty messages and messages over 2,000 characters are rejected.
 
-The agent currently uses deterministic rules and synthetic data. It is not yet connected to an LLM, bank, card, or merchant provider.
+When `OPENAI_API_KEY` is configured, the server optionally calls the OpenAI Responses API to classify the message and extract an explicitly stated INR amount using Structured Outputs. Only the message text is sent to the model; the synthetic financial profile is not. If the key is absent or the request fails, deterministic keyword routing remains available. The model cannot calculate account balances, call payment tools, create an approved payment, or authorize an action.
 
 ## POST /v1/actions/{id}/approve → PaymentAction
 
