@@ -4,9 +4,10 @@ const MAX_STEPS = 5;
 
 function categoryFor(message: string): TaskCategory {
   const q = message.toLowerCase();
-  if (/(afford|budget|cash flow|cashflow|bill|expense|spend|saving|financial|rent|reward|points|money)/i.test(q)) return "financial";
-  if (/(flight|hotel|trip|travel|holiday|itinerary)/i.test(q)) return "travel";
-  if (/(buy|purchase|shop|shopping|product|price|compare.*(phone|laptop|item))/i.test(q)) return "shopping";
+  // Resolve concrete domains before generic finance/research words such as "budget" or "compare".
+  if (/(flight|hotel|trip|travel|holiday|itinerary|airbnb|resort)/i.test(q)) return "travel";
+  if (/(buy|purchase|shop|shopping|product|price|compare.*(phone|iphone|laptop|item|headphone|watch|camera|tablet))/i.test(q)) return "shopping";
+  if (/(afford|budget|cash flow|cashflow|bill|expense|spend|saving|financial|rent|reward|points|money|income|salary|debt)/i.test(q)) return "financial";
   if (/(research|find out|look up|investigate|compare|summari[sz]e|analyse|analyze)/i.test(q)) return "research";
   return "general";
 }
