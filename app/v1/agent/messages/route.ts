@@ -4,7 +4,7 @@ import { demoProfile } from "@/lib/demo/data";
 import { BUFFER, affordability, billsTotal, inr, monthlySpending, safeToSpend, spendingByCategory } from "@/lib/finance/calc";
 import type { AgentCard, AgentResponse, PaymentAction } from "@/lib/types";
 import { saveDemoAction } from "@/lib/server/demoActions";
-import { generateAgentReply, understandMessage, type AgentTurn } from "@/lib/server/ai";
+type AgentTurn = { role: "user" | "assistant"; content: string };
 
 export const dynamic = "force-dynamic";
 
@@ -67,19 +67,9 @@ export async function POST(request: NextRequest) {
         return [{ role: turn.role, content: turn.content.slice(0, 2000) }];
       }) : [];
 
-  const usePaidAI = process.env.REVIO_USE_PAID_AI === "true";
-  const understanding = usePaidAI ? await understandMessage(message) : null;
-  const amount = understanding?.amount ?? parseAmount(message);
-  let intent = understanding?.intent;
-  if (!intent || intent === "general") intent = localIntent(message, history) as typeof intent;
-  else if (intent === "cash_snapshot") intent = "cash_snapshot";
-  else if (intent === "prepare_rent_payment") intent = "prepare_rent_payment";
-  const q = message.toLowerCase();
-  const effectiveIntent = intent === "affordability" ? "affordability"
-    : intent === "prepare_rent_payment" ? "rent"
-    : intent === "cash_snapshot" ? "cash"
-    : intent === "rewards" ? "rewards"
-    : localIntent(message, history);
+  // Pre-funding zero-cost mode: no paid model provider is called, regardless of environment variables.
+  const amount = parseAmount(message);
+  const effectiveIntent = localIntent(message, history);
 
   const bills = billsTotal(demoProfile);
   const safe = safeToSpend(demoProfile);
@@ -145,12 +135,6 @@ export async function POST(request: NextRequest) {
     result = response(`I can help across the REVIO ecosystem:\n\n• Money: cash-flow snapshots, bills, affordability and savings goals.\n• Rewards: points strategy and fee-versus-benefit checks.\n• Payments: prepare a simulated rent payment for your approval.\n• Lifestyle: explain Neighborhood, Marketplace and Travel journeys.\n• Future financial services: explain investing and credit concepts without executing them.\n\n${ecosystem}\n\nThis investor demo uses synthetic data and simulated actions; it is not connected to live financial providers.`);
   } else {
     result = response(`I can work through that with you. To give a grounded answer, I’ll use only the synthetic demo profile and clearly separate estimates from live data.\n\n${ecosystem}\n\nTry asking me to assess a purchase, review this month’s cash flow, plan savings, optimise rewards or prepare a simulated rent payment. What outcome are you aiming for?`);
-  }
-
-  if (usePaidAI) {
-    const facts = { syntheticProfile: { monthlyIncome: demoProfile.monthlyIncome, availableBalance: demoProfile.availableBalance, billsTotal: bills, recentSpending: spend, safeToSpend: safe }, verifiedIntent: effectiveIntent, demoOnly: true };
-    const reply = await generateAgentReply({ message, history, facts });
-    if (reply?.trim()) result.text = reply.trim();
   }
 
   return NextResponse.json(result);
