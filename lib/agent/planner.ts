@@ -13,9 +13,6 @@ function categoryFor(message: string): TaskCategory {
 
 function makeSteps(category: TaskCategory, message: string): PlannedTaskStep[] {
   const actionRequested = /(buy|purchase|order|checkout|book|reserve|pay|transfer|submit|file)/i.test(message);
-  const approval = actionRequested;
-  const unavailable = "This capability is not connected in the current demo.";
-
   const common: PlannedTaskStep[] = [
     { id: "understand", title: "Understand the goal", description: "Identify the requested outcome, constraints and missing information.", requiresApproval: false, executionAvailable: true },
   ];
@@ -25,6 +22,7 @@ function makeSteps(category: TaskCategory, message: string): PlannedTaskStep[] {
       { id: "context", title: "Review financial context", description: "Use only explicitly connected data or the clearly labelled synthetic demo profile.", requiresApproval: false, executionAvailable: true },
       { id: "calculate", title: "Calculate and explain", description: "Run deterministic calculations on verified inputs and show assumptions.", requiresApproval: false, executionAvailable: true },
       { id: "recommend", title: "Present next steps", description: "Explain trade-offs without moving money or making regulated decisions.", requiresApproval: false, executionAvailable: true },
+      ...(actionRequested ? [{ id: "financial-action-review", title: "Review external financial action", description: "Any payment, transfer, investment or submission must remain blocked until a supported integration, policy check and explicit approval of exact details exist.", requiresApproval: true, executionAvailable: false }] : []),
     ],
     research: [
       { id: "sources", title: "Gather reliable sources", description: "Collect current sources and distinguish verified facts from estimates.", requiresApproval: false, executionAvailable: false },
@@ -33,16 +31,17 @@ function makeSteps(category: TaskCategory, message: string): PlannedTaskStep[] {
     shopping: [
       { id: "requirements", title: "Clarify shopping requirements", description: "Identify budget, must-have features and acceptable trade-offs.", requiresApproval: false, executionAvailable: true },
       { id: "compare", title: "Compare suitable options", description: "Compare verified product details, total prices and seller terms.", requiresApproval: false, executionAvailable: false },
-      { id: "checkout", title: "Review before purchase", description: "A real purchase would require a supported merchant integration and explicit approval of the exact order and amount.", requiresApproval: approval, executionAvailable: false },
+      { id: "checkout", title: "Review before purchase", description: "A real purchase would require a supported merchant integration and explicit approval of the exact order and amount.", requiresApproval: actionRequested, executionAvailable: false },
     ],
     travel: [
       { id: "preferences", title: "Understand travel preferences", description: "Collect destination, dates, travellers, budget and constraints.", requiresApproval: false, executionAvailable: true },
       { id: "options", title: "Research travel options", description: "Compare current transport, accommodation and cancellation terms.", requiresApproval: false, executionAvailable: false },
-      { id: "booking", title: "Review before booking", description: "A real booking would require a supported provider and explicit approval of the exact itinerary and price.", requiresApproval: approval, executionAvailable: false },
+      { id: "booking", title: "Review before booking", description: "A real booking would require a supported provider and explicit approval of the exact itinerary and price.", requiresApproval: actionRequested, executionAvailable: false },
     ],
     general: [
       { id: "plan", title: "Break down the request", description: "Turn the goal into a sequence of verifiable steps.", requiresApproval: false, executionAvailable: true },
       { id: "review", title: "Confirm the outcome", description: "Report what was completed and clearly identify anything that still needs the user.", requiresApproval: false, executionAvailable: true },
+      ...(actionRequested ? [{ id: "external-action-review", title: "Review external action", description: "No external submission or other consequential action can proceed without a supported integration, policy checks and explicit approval.", requiresApproval: true, executionAvailable: false }] : []),
     ],
   };
 
