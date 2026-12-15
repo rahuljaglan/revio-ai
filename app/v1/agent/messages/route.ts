@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { demoProfile } from "@/lib/demo/data";
-import { BUFFER, affordability, billsTotal, inr, monthlySpending, safeToSpend, spendingByCategory } from "@/lib/finance/calc";
+import { BUFFER, inr, spendingByCategory } from "@/lib/finance/calc";
+import { assessPurchaseAffordability, getCashSnapshot } from "@/lib/agent/financial-tools";
 import type { AgentCard, AgentResponse, PaymentAction } from "@/lib/types";
 import { saveDemoAction } from "@/lib/server/demoActions";
 type AgentTurn = { role: "user" | "assistant"; content: string };
@@ -73,9 +74,10 @@ export async function POST(request: NextRequest) {
   const amount = parseAmount(message);
   const effectiveIntent = localIntent(message, history);
 
-  const bills = billsTotal(demoProfile);
-  const safe = safeToSpend(demoProfile);
-  const spend = monthlySpending(demoProfile);
+  const snapshot = getCashSnapshot(demoProfile);
+  const bills = snapshot.billsTotal;
+  const safe = snapshot.safeToSpend;
+  const spend = snapshot.recentSpending;
   const ecosystem = "REVIO brings household payments, rewards, neighbourhood discovery, marketplace, wallet, travel planning and financial wellbeing into one connected experience.";
   let result: AgentResponse;
 
@@ -83,14 +85,14 @@ export async function POST(request: NextRequest) {
     if (!amount) {
       result = response("Absolutely. Tell me the purchase price (for example, ₹45,000), and I’ll compare it with the demo profile’s available balance, upcoming bills and safety buffer.");
     } else {
-      const calc = affordability(demoProfile, amount);
+      const calc = assessPurchaseAffordability(demoProfile, amount);
       const verdictText = calc.verdict === "yes" ? "This fits within the demo’s estimated discretionary amount." : calc.verdict === "caution" ? "This is technically within the estimated amount, but it would use a large share of the available buffer." : "I’d hold off for now: this purchase exceeds the estimated amount left after listed bills and the safety buffer.";
       const cards: AgentCard[] = [{ type: "affordability", verdict: calc.verdict, price: amount, safeToSpend: calc.safeToSpend, rows: [
         { label: "Available balance", value: demoProfile.availableBalance },
         { label: "Upcoming listed bills", value: -bills },
         { label: "Safety buffer", value: -BUFFER },
         { label: "Purchase price", value: -amount },
-        { label: "Remaining after purchase", value: calc.after },
+        { label: "Remaining after purchase", value: calc.remainingAfterPurchase },
       ] }];
       result = response(`For the synthetic Aarav demo profile, ${verdictText}\n\nThe calculation starts with ${money(demoProfile.availableBalance)} currently available, reserves ${money(bills)} for listed bills and keeps ${money(BUFFER)} untouched. That leaves ${money(safe)} as the estimated discretionary amount. Monthly income (${money(demoProfile.monthlyIncome)}) is not treated as cash already available. This is a simplified demo estimate, not a complete financial recommendation.`, cards);
     }
