@@ -23,7 +23,7 @@ Response: `AgentResponse { id, text, cards: AgentCard[] }`. Supported demo inten
 
 Errors use a non-2xx response with `{ "error": string }`. Empty messages and messages over 2,000 characters are rejected.
 
-When `OPENAI_API_KEY` is configured and `REVIO_USE_PAID_AI=true`, the server optionally calls the OpenAI Responses API to classify the message and generate a natural-language explanation. The synthetic financial profile is supplied only as server-computed demo facts for explanation. Deterministic calculations and simulated-action creation remain server-side; the model cannot authorize or execute a real payment.
+The pre-funding build runs in zero-cost deterministic mode. The `/v1/agent/messages` route does not call an external model provider, even if an API key or legacy environment flag exists. Natural-language intent and INR amount parsing use local code; financial calculations remain deterministic and synthetic. Do not enable paid model calls until the founder explicitly approves a budget.
 
 ## POST /v1/agent/tasks
 
