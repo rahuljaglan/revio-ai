@@ -35,7 +35,8 @@ function localIntent(message: string, history: AgentTurn[]) {
   const q = message.toLowerCase();
   const prior = history.filter((turn) => turn.role === "user").slice(-3).map((turn) => turn.content.toLowerCase()).join(" ");
   const followUp = /(what about|how about|instead|and if|then|that price|same for|try|or ₹?\s*\d)/i.test(q);
-  if (/(afford|buy|purchase|spend|iphone|laptop|phone|car|tv|watch|worth it)/i.test(q) || (followUp && /(afford|buy|purchase|iphone|laptop|phone|car)/i.test(prior))) return "affordability";
+  if (/(afford|worth it|can i buy|should i buy|budget for|safe to spend)/i.test(q) || (followUp && /(afford|worth it|can i buy|should i buy|iphone|laptop|phone|car)/i.test(prior))) return "affordability";
+  if (/(shop|shopping|buy|purchase|compare|recommend|find).{0,60}(laptop|phone|iphone|android|car|tv|watch|headphone|product)/i.test(q) || /(laptop|phone|iphone|android|car|tv|watch|headphone|product).{0,60}(compare|recommend|under|budget|price)/i.test(q)) return "shopping";
   if (/(pay|prepare|schedule|make).{0,35}rent|rent.{0,35}(payment|pay)/i.test(q)) return "rent";
   if (/(reward|points|redeem|earn rate|cashback|cash back)/i.test(q)) return "rewards";
   if (/(save more|saving|savings|goal|emergency fund|goa trip)/i.test(q)) return "savings";
@@ -125,6 +126,10 @@ export async function POST(request: NextRequest) {
     result = response("REVIO Neighborhood is designed to connect members with nearby cafés, restaurants, fitness studios, salons and experiences, with partner-funded rewards on eligible visits. In this pitch prototype, the experience is illustrative: merchant cards and offers are sample content, not live inventory or confirmed discounts. The intended flow is discover → view offer and terms → visit or transact with a partner → receive verified rewards.");
   } else if (effectiveIntent === "marketplace") {
     result = response("The REVIO Marketplace concept lets members redeem points against partner products and offers. A production flow would show the points price, cash component (if any), stock, delivery terms and partner identity before checkout. This demo catalogue is illustrative; no orders, inventory or redemptions are live.");
+  } else if (effectiveIntent === "shopping") {
+    result = response("I can help structure a product shortlist around your budget, must-have features and trade-offs. Live product search, verified prices, stock checks and merchant checkout are not connected in this demo, so I won’t invent listings or claim a purchase is possible. Share the product type and budget, or paste options you want compared.");
+  } else if (effectiveIntent === "research") {
+    result = response("I can organise a research brief, compare information you provide and separate facts from assumptions. Live web research and source retrieval are not connected inside this demo, so I won’t claim to have checked current sources. Share links or documents and I can analyse them.");
   } else if (effectiveIntent === "travel") {
     result = response("REVIO Travel is planned as a rewards-enabled discovery and booking layer for flights and hotels. I can help structure a trip budget, compare priorities and estimate how rewards could offset a trip, but this prototype has no live fares, hotel inventory or booking connection. Tell me the destination and budget to build a sample plan.");
   } else if (effectiveIntent === "financial_services") {
