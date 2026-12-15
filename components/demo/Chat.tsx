@@ -45,7 +45,7 @@ function TaskPlanView({ plan }: { plan: AgentTaskPlan }) {
               <p className="text-xs leading-5 text-mute">{step.description}</p>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 <span className={step.executionAvailable ? "rounded bg-sage-50 px-1.5 py-0.5 text-[10px] text-sage-700" : "rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800"}>
-                  {step.executionAvailable ? "Available in demo" : "Integration needed"}
+                  {step.executionAvailable ? "Demo logic available" : "Integration needed"}
                 </span>
                 {step.requiresApproval && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800">Approval required</span>}
               </div>
