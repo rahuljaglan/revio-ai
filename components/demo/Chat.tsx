@@ -18,6 +18,7 @@ type Msg =
   | { role: "user"; text: string }
   | { role: "agent"; res: AgentResponse }
   | { role: "plan"; plan: AgentTaskPlan }
+  | { role: "notice"; text: string }
   | { role: "error"; text: string };
 
 function normalizeResponse(value: unknown): AgentResponse | null {
@@ -81,16 +82,22 @@ export function Chat({ profile }: { profile: FinancialProfile }) {
     setInput("");
     setBusy(true);
     try {
-      const [result, taskResult] = await Promise.all([
+      // Keep the core assistant usable if the optional planning endpoint is unavailable.
+      const [result, taskResult] = await Promise.allSettled([
         api.sendMessage(text, profile, recentHistory),
         api.planTask(text),
       ]);
-      const normalized = normalizeResponse(result.data);
-      setMsgs((current) => [
-        ...current,
-        ...(normalized ? [{ role: "agent" as const, res: normalized }] : [{ role: "error" as const, text: result.error ?? "REVIO returned an unexpected response. Please try again." }]),
-        ...(taskResult.data ? [{ role: "plan" as const, plan: taskResult.data }] : []),
-      ]);
+      const assistantResult = result.status === "fulfilled" ? result.value : { error: "REVIO couldn't reach the assistant service." };
+      const normalized = normalizeResponse(assistantResult.data);
+      const additions: Msg[] = normalized
+        ? [{ role: "agent", res: normalized }]
+        : [{ role: "error", text: assistantResult.error ?? "REVIO returned an unexpected response. Please try again." }];
+      if (taskResult.status === "fulfilled" && taskResult.value.data) {
+        additions.push({ role: "plan", plan: taskResult.value.data });
+      } else {
+        additions.push({ role: "notice", text: "The task planner is temporarily unavailable; the assistant response is shown above." });
+      }
+      setMsgs((current) => [...current, ...additions]);
     } catch {
       setMsgs((current) => [...current, { role: "error", text: "REVIO couldn't complete that request. Please try again." }]);
     } finally { setBusy(false); }
@@ -111,9 +118,11 @@ export function Chat({ profile }: { profile: FinancialProfile }) {
           ? <p key={index} className="ml-auto w-fit max-w-[85%] rounded-xl bg-ink px-4 py-2 text-sm text-paper">{message.text}</p>
           : message.role === "error"
             ? <p key={index} role="alert" className="text-sm text-red-700">{message.text}</p>
-            : message.role === "plan"
-              ? <div key={index} className="max-w-[96%]"><TaskPlanView plan={message.plan} /></div>
-              : <div key={index} className="max-w-[92%] space-y-3"><p className="whitespace-pre-wrap text-sm">{message.res.text}</p>{message.res.cards.map((card, cardIndex) => <AgentCardView key={cardIndex} card={card} />)}</div>)}
+            : message.role === "notice"
+              ? <p key={index} className="text-xs text-mute">{message.text}</p>
+              : message.role === "plan"
+                ? <div key={index} className="max-w-[96%]"><TaskPlanView plan={message.plan} /></div>
+                : <div key={index} className="max-w-[92%] space-y-3"><p className="whitespace-pre-wrap text-sm">{message.res.text}</p>{message.res.cards.map((card, cardIndex) => <AgentCardView key={cardIndex} card={card} />)}</div>)}
         {busy && <p className="flex items-center gap-2 text-sm text-mute"><Loader2 size={14} className="animate-spin" />REVIO is thinking and planning…</p>}
         <div ref={end} />
       </div>
