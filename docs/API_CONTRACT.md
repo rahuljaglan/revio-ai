@@ -13,7 +13,7 @@ Response is marked as synthetic and sent with `Cache-Control: no-store`.
 
 ## POST /v1/agent/messages
 
-Request: `{ "message": string }`
+Request: `{ "message": string, "history"?: Array<{ "role": "user" | "assistant", "content": string }> }`
 
 Response: `AgentResponse { id, text, cards: AgentCard[] }`. Supported demo intents include:
 - Affordability / purchase checks, using a stated amount and deterministic server-side calculations.
@@ -23,7 +23,13 @@ Response: `AgentResponse { id, text, cards: AgentCard[] }`. Supported demo inten
 
 Errors use a non-2xx response with `{ "error": string }`. Empty messages and messages over 2,000 characters are rejected.
 
-When `OPENAI_API_KEY` is configured, the server optionally calls the OpenAI Responses API to classify the message and extract an explicitly stated INR amount using Structured Outputs. Only the message text is sent to the model; the synthetic financial profile is not. If the key is absent or the request fails, deterministic keyword routing remains available. The model cannot calculate account balances, call payment tools, create an approved payment, or authorize an action.
+When `OPENAI_API_KEY` is configured and `REVIO_USE_PAID_AI=true`, the server optionally calls the OpenAI Responses API to classify the message and generate a natural-language explanation. The synthetic financial profile is supplied only as server-computed demo facts for explanation. Deterministic calculations and simulated-action creation remain server-side; the model cannot authorize or execute a real payment.
+
+## POST /v1/agent/tasks
+
+Creates a deterministic, non-persistent plan for a natural-language request. Returns HTTP 202 and an `AgentTaskPlan` with `status: "planned"` and `mode: "plan_only"`.
+
+The endpoint does not execute tools, browse websites, persist tasks or call an LLM. Each step declares whether the capability is available in the current demo and whether a future external action requires explicit approval. See `docs/AGENT_CORE.md`.
 
 ## POST /v1/actions/{id}/approve → PaymentAction
 
