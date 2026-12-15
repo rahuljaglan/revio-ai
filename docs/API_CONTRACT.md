@@ -29,7 +29,7 @@ The pre-funding build runs in zero-cost deterministic mode. The `/v1/agent/messa
 
 Creates a deterministic, non-persistent plan for a natural-language request. Returns HTTP 202 and an `AgentTaskPlan` with `status: "planned"` and `mode: "plan_only"`.
 
-The endpoint does not execute tools, browse websites, persist tasks or call an LLM. Each step declares whether the capability is available in the current demo and whether a future external action requires explicit approval. See `docs/AGENT_CORE.md`.
+The endpoint does not execute tools, browse websites, persist tasks or call an LLM. Each step declares whether the capability is available in the current demo and whether a future external action requires explicit approval. The assistant uses typed deterministic functions in `lib/agent/financial-tools.ts` for synthetic cash snapshots and purchase affordability calculations. See `docs/AGENT_CORE.md`.
 
 ## POST /v1/actions/{id}/approve → PaymentAction
 
