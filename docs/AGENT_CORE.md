@@ -36,12 +36,16 @@ This endpoint does not browse, purchase, book, pay, submit forms, persist tasks 
 
 ## Next slices
 
-1. Connect typed financial tools to the existing deterministic calculation functions.
+1. Extend the typed deterministic financial tools and add isolated tests for calculation inputs and outputs.
 2. Add a model-backed planner with strict structured output, retaining deterministic validation and a zero-cost fallback.
 3. Add research provider adapters and source-grounded comparisons.
 4. Add authentication, user-owned persistent tasks and audit events before any real integrations.
 5. Add durable execution, cancellation, retries and approval waits.
 6. Add isolated browser sessions and provider adapters only after policy enforcement and security tests.
+
+## Deterministic financial tools
+
+`lib/agent/financial-tools.ts` exposes two trusted server-side functions: `getCashSnapshot(profile)` and `assessPurchaseAffordability(profile, purchasePrice)`. They reuse the existing calculation module, validate purchase-price bounds, and return typed results. The current assistant route uses these functions; they do not access banks, mutate balances, move money or make regulated decisions. The profile passed to them remains synthetic.
 
 ## Not implemented
 
