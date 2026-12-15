@@ -41,6 +41,7 @@ function localIntent(message: string, history: AgentTurn[]) {
   if (/(reward|points|redeem|earn rate|cashback|cash back)/i.test(q)) return "rewards";
   if (/(save more|saving|savings|goal|emergency fund|goa trip)/i.test(q)) return "savings";
   if (/(neighbour|neighborhood|nearby|restaurant|cafe|salon|gym|merchant|local place)/i.test(q)) return "neighborhood";
+  if (/(research|find out|look up|investigate|summari[sz]e|analyse|analyze)/i.test(q)) return "research";
   if (/(marketplace|shop|product|redeem.*(product|voucher))/i.test(q)) return "marketplace";
   if (/(travel|hotel|flight|trip|holiday)/i.test(q)) return "travel";
   if (/(invest|sip|mutual fund|stock|etf|loan|credit|insurance)/i.test(q)) return "financial_services";
